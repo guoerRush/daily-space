@@ -13,6 +13,7 @@ import { DailyQuote } from "@/components/daily-quote";
 import { DailyStatus } from "@/components/daily-status";
 import { PocketPet } from "@/components/pocket-pet";
 import { ReminderWatcher } from "@/components/reminder-watcher";
+import { ReviewReminderDialog } from "@/components/review-reminder-dialog";
 import { VoiceDictationButton } from "@/components/voice-dictation-button";
 import { Button } from "@/components/ui/button";
 import { getSupabaseClient } from "@/lib/supabase";
@@ -43,7 +44,7 @@ export function AppFrame({ children, compactContent = false }: { children: React
     <DailyQuote />
     <div className="grid w-full grid-cols-1 lg:grid-cols-[232px_minmax(0,1fr)]"><aside className="sticky top-16 hidden h-[calc(100dvh-4rem)] self-start flex-col overflow-y-auto border-r border-border/80 bg-card/65 px-4 py-6 backdrop-blur-sm lg:flex"><p className="px-3 pb-3 text-[11px] font-semibold text-muted-foreground">工作台</p><nav className="flex flex-col gap-1 text-sm">{navigation.map(({ href, label, icon: Icon }) => <Link key={href} href={href} className={`flex items-center gap-3 rounded-lg border px-3 py-2.5 ${pathname === href ? "border-primary/15 bg-secondary font-semibold text-primary shadow-[0_5px_14px_rgba(55,122,110,0.08)]" : "border-transparent text-muted-foreground hover:border-border/70 hover:bg-card hover:text-foreground"}`}><Icon size={17} />{label}</Link>)}</nav><CompanionShelf /></aside><main className={`min-w-0 px-4 py-6 pb-24 md:py-9 lg:pb-12 ${compactContent ? "md:px-4" : "md:px-8"}`}>{children}</main></div>
     <nav className="fixed inset-x-0 bottom-0 z-20 flex overflow-x-auto border-t border-border/80 bg-card/95 px-1 shadow-[0_-6px_20px_rgba(49,108,99,0.07)] backdrop-blur-xl lg:hidden">{navigation.map(({ href, label, icon: Icon }) => <Link key={href} href={href} className={`grid min-w-[76px] flex-1 place-items-center gap-1 py-2.5 text-[11px] ${pathname === href ? "font-semibold text-primary" : "text-muted-foreground"}`}><Icon size={18} />{label}</Link>)}</nav>
-    <PocketPet /><VoiceDictationButton floating /><ReminderWatcher /><LocalBackupSync /><ObsidianAutoSync />
+    <PocketPet /><VoiceDictationButton floating /><ReminderWatcher /><ReviewReminderDialog /><LocalBackupSync /><ObsidianAutoSync />
   </div></AuthGate>;
 }
 

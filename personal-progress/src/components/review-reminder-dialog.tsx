@@ -1,0 +1,95 @@
+"use client";
+
+import Link from "next/link";
+import { ClipboardCheck, Sparkles } from "lucide-react";
+import { useState, useSyncExternalStore } from "react";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { browserRecords } from "@/lib/browser-records";
+import { todayKey } from "@/lib/journals";
+import {
+  reviewReminderKinds,
+  reviewReminderStorageKey,
+  type ReviewReminderKind,
+} from "@/lib/review-reminders";
+
+const labels: Record<ReviewReminderKind, string> = {
+  weekly: "周总结",
+  monthly: "月总结",
+};
+
+function readDismissed(date: string) {
+  try {
+    const value = JSON.parse(browserRecords.getItem(reviewReminderStorageKey(date)) ?? "[]");
+    return Array.isArray(value) ? value.filter((item): item is ReviewReminderKind => item === "weekly" || item === "monthly") : [];
+  } catch {
+    return [];
+  }
+}
+
+function getPendingReminder() {
+  const currentDate = todayKey();
+  const currentKinds = reviewReminderKinds(currentDate);
+  const dismissed = readDismissed(currentDate);
+  return {
+    date: currentDate,
+    kinds: currentKinds.filter((kind) => !dismissed.includes(kind)),
+  };
+}
+
+export function ReviewReminderDialog() {
+  const ready = useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false,
+  );
+  const [dismissed, setDismissed] = useState(false);
+  const reminder = ready && !dismissed ? getPendingReminder() : { date: "", kinds: [] as ReviewReminderKind[] };
+  const { date, kinds } = reminder;
+  const open = kinds.length > 0;
+
+  const dismiss = () => {
+    if (!date || !kinds.length) {
+      setDismissed(true);
+      return;
+    }
+    const saved = new Set(readDismissed(date));
+    for (const kind of kinds) saved.add(kind);
+    browserRecords.setItem(reviewReminderStorageKey(date), JSON.stringify([...saved]));
+    setDismissed(true);
+  };
+
+  if (!kinds.length) return null;
+  const title = kinds.length === 2 ? "今天需要完成周总结和月总结" : `今天需要完成${labels[kinds[0]]}`;
+  const description = kinds.length === 2
+    ? "今天既是周日，也是本月最后一天。花一点时间回顾本周和本月的记录。"
+    : `今天是${kinds[0] === "weekly" ? "周日" : "本月最后一天"}，适合停下来整理${labels[kinds[0]]}。`;
+
+  return (
+    <Dialog open={open} onOpenChange={(nextOpen) => { if (!nextOpen) dismiss(); }}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <div className="mb-1 flex h-11 w-11 items-center justify-center rounded-full bg-[#e5f3e9] text-primary">
+            <ClipboardCheck size={22} />
+          </div>
+          <DialogTitle>{title}</DialogTitle>
+          <DialogDescription>{description} 总结时可以写下本阶段的收获、问题和下一阶段最重要的方向。</DialogDescription>
+        </DialogHeader>
+        <div className="rounded-lg border border-[#dbe9dd] bg-[#f5faf5] px-4 py-3 text-sm leading-6 text-[#476354]">
+          {kinds.map((kind) => <p key={kind}><Sparkles className="mr-1 inline-block text-[#bd8a3b]" size={14} />{labels[kind]}：回顾记录，提炼经验，确定下一步。</p>)}
+        </div>
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={dismiss}>稍后提醒</Button>
+          <Button render={<Link href="/journals" onClick={dismiss} />}>开始总结</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
