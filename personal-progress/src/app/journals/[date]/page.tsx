@@ -67,6 +67,7 @@ import {
   formatJournalDate,
   listJournals,
   saveJournal,
+  todayKey,
   type JournalEntry,
 } from "@/lib/journals";
 import { getSupabaseClient } from "@/lib/supabase";
@@ -134,6 +135,16 @@ function hasMetaResponse(content: string, prompt: string) {
     .replace(/^[\s:：;；,.，。-]+/, "")
     .trim();
   return answer.length >= 2;
+}
+
+function nextDateKey(date: string) {
+  const next = new Date(`${date}T12:00:00`);
+  next.setDate(next.getDate() + 1);
+  return [
+    next.getFullYear(),
+    String(next.getMonth() + 1).padStart(2, "0"),
+    String(next.getDate()).padStart(2, "0"),
+  ].join("-");
 }
 
 function resolveMetaFromContent(
@@ -215,6 +226,7 @@ function JournalEditor({
   );
   const [saved, setSaved] = useState(false);
   const [saveError, setSaveError] = useState("");
+  const [nextDayDialogOpen, setNextDayDialogOpen] = useState(false);
   const [imageMessage, setImageMessage] = useState("");
   const [autoSavedAt, setAutoSavedAt] = useState("");
   const [lastModifiedAt, setLastModifiedAt] = useState(entry?.updatedAt);
@@ -323,7 +335,7 @@ function JournalEditor({
     window.addEventListener(STORAGE_EVENTS.journalsChanged, refresh);
     return () => window.removeEventListener(STORAGE_EVENTS.journalsChanged, refresh);
   }, [date]);
-  const persist = useCallback(async (force = false) => {
+  const persist = useCallback(async (force = false, promptNextDay = false) => {
     if (savingRef.current || (!force && !dirtyRef.current)) return;
     savingRef.current = true;
     const revision = revisionRef.current;
@@ -339,6 +351,7 @@ function JournalEditor({
       if (revision === revisionRef.current) {
         dirtyRef.current = false;
         setSaved(true);
+        if (promptNextDay && date === todayKey()) setNextDayDialogOpen(true);
       }
       void upsertDiaryRemote(savedEntry).catch((error) => {
         console.warn("Could not mirror the saved diary.", error);
@@ -351,7 +364,7 @@ function JournalEditor({
     } finally {
       savingRef.current = false;
     }
-  }, []);
+  }, [date]);
 
   useEffect(() => {
     const saveDraft = () => { void persist(); };
@@ -374,7 +387,7 @@ function JournalEditor({
     dirtyRef.current = true;
     setSaved(false);
   };
-  const save = () => { void persist(true); };
+  const save = () => { void persist(true, true); };
   const insertTemplate = (text: string) => {
     setContent(
       (current) =>
@@ -985,6 +998,26 @@ function JournalEditor({
             </Button>
             <Button onClick={confirmLinks}>
               确认关联（{linkSelection.length}）
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={nextDayDialogOpen} onOpenChange={setNextDayDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>今天的认知复盘已保存</DialogTitle>
+            <DialogDescription>
+              趁着复盘还清晰，现在安排明天最重要的任务，让今天的思考落到行动上。
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setNextDayDialogOpen(false)}>
+              稍后安排
+            </Button>
+            <Button
+              render={<Link href={`/plan?date=${nextDateKey(date)}`} onClick={() => setNextDayDialogOpen(false)} />}
+            >
+              安排次日
             </Button>
           </DialogFooter>
         </DialogContent>

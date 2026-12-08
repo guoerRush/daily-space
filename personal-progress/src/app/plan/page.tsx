@@ -164,11 +164,6 @@ function nextDateKey(date: string) {
   ].join("-");
 }
 
-function hasNextDayArrangement(plan: DayPlan) {
-  return plan.tasks.some((task) => task.text.trim()) ||
-    plan.planned.some((row) => row.activity.trim());
-}
-
 function carryOverUnfinishedRemarks(date: string, currentPlan: DayPlan) {
   if (date !== todayKey()) return currentPlan;
 
@@ -302,18 +297,6 @@ function PlanWorkspace() {
     (sum, item) => sum + item.minutes,
     0,
   );
-  const planText = [
-    ...plan.tasks.map((task) => task.text),
-    ...plan.planned.map((row) => row.activity),
-    ...plan.actual.map((row) => row.activity),
-    richTextToPlainText(plan.remarks),
-    richTextToPlainText(plan.dictation),
-  ].join("\n");
-  const missingRequiredTerms = ["复习", "反思"].filter(
-    (item) => !planText.includes(item),
-  );
-  const nextDayPlanMissing = date === todayKey() &&
-    !hasNextDayArrangement(getPlan(nextDateKey(date)));
   const pastPlans = listDailyPlans().filter((entry) => entry.date < date);
   const remarkItems = buildRemarkItems(plan.remarks, plan.remarkChecks);
   const repeatedPlannedTimes = new Set(
@@ -503,16 +486,6 @@ function PlanWorkspace() {
     });
   const save = async () => {
     if (savingLock) return;
-    if (missingRequiredTerms.length) {
-      setMessage(
-        `保存前请在当前安排中加入“复习”和“反思”事项。当前缺少：${missingRequiredTerms.join("、")}。`,
-      );
-      return;
-    }
-    if (nextDayPlanMissing) {
-      setMessage("保存前请先安排次日计划。点击“明天计划”，至少填写一项任务或安排后再保存今天。");
-      return;
-    }
     setSavingLock(true);
     try {
       if (!(await retryDrafts()) || !persistPlan({ ...plan, locked: true }, false)) return;
@@ -707,16 +680,6 @@ function PlanWorkspace() {
                 <Save data-icon="inline-start" />
                 保存并锁定
               </Button>
-              {missingRequiredTerms.length ? (
-                <p className="w-full text-right text-xs text-muted-foreground">
-                  保存前还需加入：{missingRequiredTerms.join("、")}
-                </p>
-              ) : null}
-              {nextDayPlanMissing ? (
-                <p className="w-full text-right text-xs text-muted-foreground">
-                  保存前还需安排次日计划（至少填写一项任务或安排）
-                </p>
-              ) : null}
             </>
           )}
         </div>
