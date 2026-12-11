@@ -165,7 +165,11 @@ function nextDateKey(date: string) {
 }
 
 function carryOverUnfinishedRemarks(date: string, currentPlan: DayPlan) {
-  if (date !== todayKey()) return currentPlan;
+  const today = todayKey();
+  const tomorrow = nextDateKey(today);
+  // Keep the current day's unfinished notes visible while planning tomorrow
+  // in advance. Older dates remain historical records and are not rewritten.
+  if (date !== today && date !== tomorrow) return currentPlan;
 
   const yesterday = previousDateKey(date);
   if (currentPlan.remarkCarryoverSyncedFrom === yesterday) return currentPlan;
@@ -189,9 +193,7 @@ function carryOverUnfinishedRemarks(date: string, currentPlan: DayPlan) {
 function loadPlanWithYesterdayRemarks(date: string) {
   const currentPlan = getPlan(date);
   try {
-    return browserRecords.getItem(getPlanKey(date))
-      ? currentPlan
-      : carryOverUnfinishedRemarks(date, currentPlan);
+    return carryOverUnfinishedRemarks(date, currentPlan);
   } catch {
     return currentPlan;
   }
