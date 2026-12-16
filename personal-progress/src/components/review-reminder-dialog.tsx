@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { ClipboardCheck, Sparkles } from "lucide-react";
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useState } from "react";
 import {
   Dialog,
   DialogContent,
@@ -44,14 +44,33 @@ function getPendingReminder() {
   };
 }
 
+function useReminderDate() {
+  const [currentDate, setCurrentDate] = useState("");
+
+  useEffect(() => {
+    const refresh = () => setCurrentDate(todayKey());
+    refresh();
+
+    // Keep an open tab correct when midnight passes without a full reload.
+    const timer = window.setInterval(refresh, 60_000);
+    window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, []);
+
+  return currentDate;
+}
+
 export function ReviewReminderDialog() {
-  const ready = useSyncExternalStore(
-    () => () => {},
-    () => true,
-    () => false,
-  );
+  const currentDate = useReminderDate();
   const [dismissed, setDismissed] = useState(false);
-  const reminder = ready && !dismissed ? getPendingReminder() : { date: "", kinds: [] as ReviewReminderKind[] };
+  const reminder = currentDate && !dismissed
+    ? getPendingReminder()
+    : { date: "", kinds: [] as ReviewReminderKind[] };
   const { date, kinds } = reminder;
   const open = kinds.length > 0;
 
