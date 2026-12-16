@@ -68,6 +68,7 @@ function useReminderDate() {
 export function ReviewReminderDialog() {
   const currentDate = useReminderDate();
   const [dismissed, setDismissed] = useState(false);
+  useEffect(() => setDismissed(false), [currentDate]);
   const reminder = currentDate && !dismissed
     ? getPendingReminder()
     : { date: "", kinds: [] as ReviewReminderKind[] };
