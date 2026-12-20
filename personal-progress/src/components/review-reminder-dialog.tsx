@@ -14,6 +14,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { browserRecords } from "@/lib/browser-records";
 import { todayKey } from "@/lib/journals";
+import { periodLabels, periodRange } from "@/lib/period-reviews";
 import {
   reviewReminderKinds,
   reviewReminderStorageKey,
@@ -67,23 +68,21 @@ function useReminderDate() {
 
 export function ReviewReminderDialog() {
   const currentDate = useReminderDate();
-  const [dismissed, setDismissed] = useState(false);
-  useEffect(() => setDismissed(false), [currentDate]);
-  const reminder = currentDate && !dismissed
+  const [, setDismissalVersion] = useState(0);
+  const reminder = currentDate
     ? getPendingReminder()
     : { date: "", kinds: [] as ReviewReminderKind[] };
   const { date, kinds } = reminder;
   const open = kinds.length > 0;
 
-  const dismiss = () => {
+  const dismiss = (selectedKind?: ReviewReminderKind) => {
     if (!date || !kinds.length) {
-      setDismissed(true);
       return;
     }
     const saved = new Set(readDismissed(date));
-    for (const kind of kinds) saved.add(kind);
+    for (const kind of selectedKind ? [selectedKind] : kinds) saved.add(kind);
     browserRecords.setItem(reviewReminderStorageKey(date), JSON.stringify([...saved]));
-    setDismissed(true);
+    setDismissalVersion((version) => version + 1);
   };
 
   if (!kinds.length) return null;
@@ -106,8 +105,8 @@ export function ReviewReminderDialog() {
           {kinds.map((kind) => <p key={kind}><Sparkles className="mr-1 inline-block text-[#bd8a3b]" size={14} />{labels[kind]}：回顾记录，提炼经验，确定下一步。</p>)}
         </div>
         <DialogFooter>
-          <Button type="button" variant="outline" onClick={dismiss}>稍后提醒</Button>
-          <Button render={<Link href="/journals" onClick={dismiss} />}>开始总结</Button>
+          <Button type="button" variant="outline" onClick={() => dismiss()}>稍后提醒</Button>
+          {kinds.map((kind) => <Button key={kind} render={<Link href={`/journals/period/${kind}/${periodRange(kind, date)?.start ?? date}`} onClick={() => dismiss(kind)} />}>开始{periodLabels[kind]}</Button>)}
         </DialogFooter>
       </DialogContent>
     </Dialog>

@@ -29,6 +29,7 @@ export const STORAGE_KEYS = {
   specialDayTypes: "daily-space:special-day-types",
   successJournals: "daily-space:success-journals",
   weeklyReviews: "daily-space:weekly-reviews",
+  periodReviewPrefix: "daily-space:period-review:",
 } as const;
 
 export const STORAGE_EVENTS = {
@@ -48,6 +49,7 @@ export const STORAGE_EVENTS = {
   reminderChanged: "daily-space:reminder-changed",
   successJournalsChanged: "daily-space:success-journals-changed",
   weeklyReviewsChanged: "daily-space:weekly-reviews-changed",
+  periodReviewsChanged: "daily-space:period-reviews-changed",
 } as const;
 
 export const STORAGE_CHANGE_EVENTS = Object.freeze([
@@ -66,6 +68,7 @@ export const STORAGE_CHANGE_EVENTS = Object.freeze([
   STORAGE_EVENTS.reminderChanged,
   STORAGE_EVENTS.successJournalsChanged,
   STORAGE_EVENTS.weeklyReviewsChanged,
+  STORAGE_EVENTS.periodReviewsChanged,
 ]);
 
 /** Includes unknown daily-space keys so future features are backed up by default. */

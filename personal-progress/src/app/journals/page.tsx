@@ -16,6 +16,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { AppFrame } from "@/components/app-frame";
+import { PeriodReviewPanel } from "@/components/period-review-panel";
 import { RecordTimestamp } from "@/components/record-timestamp";
 import {
   AlertDialog,
@@ -315,6 +316,7 @@ export default function JournalsPage() {
           </p>
         ) : null}
         <SuccessJournalPanel />
+        <PeriodReviewPanel />
         <section className="mt-7 border border-border bg-card">
           <div className="flex flex-col gap-3 border-b border-border px-5 py-4 sm:flex-row">
             <label className="flex min-w-0 flex-1 items-center gap-2 border border-input px-3 py-2 text-muted-foreground">
