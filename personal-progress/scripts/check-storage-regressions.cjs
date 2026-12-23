@@ -123,10 +123,18 @@ async function fitness() {
   const window = Object.assign(new EventTarget(), { localStorage: storage });
   const load = loader({}, { localStorage: storage, window });
   const { readFitnessHistory, saveFitnessHistory } = load("@/lib/fitness-history");
+  const { trainingDays, trainingCycleIndex, trainingWeightKey } = load("@/lib/fitness-plan");
   const { RecordSynchronizer } = load("@/lib/record-sync");
   const { deactivateAccountStorage } = load("@/lib/account-storage");
   const rows = new Map();
   const client = cloudClient(rows);
+  assert.deepEqual(
+    ["11", "12", "13", "14", "15", "16", "17"].map((day) => trainingCycleIndex(`2026-11-${day}`)),
+    [4, 0, 1, 2, 3, 4, 0],
+  );
+  assert.deepEqual(trainingDays.map((day) => day.title), ["胸 · 腹部", "背 · 腹部", "肩 · 腹部", "腿"]);
+  assert.equal(trainingWeightKey(1, "胸部", "杠铃卧推 4×12"), "第 1 天-胸部-杠铃卧推 4×12");
+  assert.equal(trainingWeightKey(4, "腿部", "杠铃深蹲 4×12"), "第 3 天-腿部-杠铃深蹲");
   const legacy = Array.from({ length: 120 }, (_, i) => ({
     date: new Date(Date.UTC(2026, 0, i + 1)).toISOString().slice(0, 10), values: { bench: `${i} kg` },
   }));
