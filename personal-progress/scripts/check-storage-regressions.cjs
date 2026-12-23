@@ -122,19 +122,30 @@ async function fitness() {
   const storage = new MemoryStorage();
   const window = Object.assign(new EventTarget(), { localStorage: storage });
   const load = loader({}, { localStorage: storage, window });
-  const { readFitnessHistory, saveFitnessHistory } = load("@/lib/fitness-history");
+  const { fitnessHistoryTitle, latestFitnessWeights, readFitnessHistory, saveFitnessHistory } = load("@/lib/fitness-history");
   const { trainingDays, trainingCycleIndex, trainingWeightKey } = load("@/lib/fitness-plan");
   const { RecordSynchronizer } = load("@/lib/record-sync");
   const { deactivateAccountStorage } = load("@/lib/account-storage");
   const rows = new Map();
   const client = cloudClient(rows);
   assert.deepEqual(
-    ["11", "12", "13", "14", "15", "16", "17"].map((day) => trainingCycleIndex(`2026-11-${day}`)),
+    ["20", "21", "22", "23", "24", "25", "26"].map((day) => trainingCycleIndex(`2026-12-${day}`)),
     [4, 0, 1, 2, 3, 4, 0],
   );
   assert.deepEqual(trainingDays.map((day) => day.title), ["胸 · 腹部", "背 · 腹部", "肩 · 腹部", "腿"]);
   assert.equal(trainingWeightKey(1, "胸部", "杠铃卧推 4×12"), "第 1 天-胸部-杠铃卧推 4×12");
   assert.equal(trainingWeightKey(4, "腿部", "杠铃深蹲 4×12"), "第 3 天-腿部-杠铃深蹲");
+  const bench = "第 1 天-胸部-杠铃卧推 4×12";
+  const pull = "第 2 天-背部-辅助引体 3×12";
+  const press = "第 3 天-肩部-固定器械坐姿推肩 5×14";
+  const previous = { date: "2026-12-20", values: { [bench]: "40 kg", [pull]: "50 kg" } };
+  const carried = { date: "2026-12-21", values: { ...previous.values, [pull]: "55 kg" } };
+  assert.equal(fitnessHistoryTitle(carried, previous), "背部");
+  assert.equal(fitnessHistoryTitle({ ...carried, values: previous.values }, previous), "部位未确认");
+  assert.equal(fitnessHistoryTitle({ ...carried, date: "2026-12-23" }, previous), "肩 · 腹部");
+  const shoulder = { date: "2026-12-23", trainingTitle: "肩 · 腹部", values: { [press]: "30 kg" } };
+  assert.deepEqual(latestFitnessWeights([shoulder, carried], {}), { ...carried.values, ...shoulder.values });
+  assert.equal(latestFitnessWeights([{ ...shoulder, values: { [pull]: "" } }, carried], {})[pull], "");
   const legacy = Array.from({ length: 120 }, (_, i) => ({
     date: new Date(Date.UTC(2026, 0, i + 1)).toISOString().slice(0, 10), values: { bench: `${i} kg` },
   }));

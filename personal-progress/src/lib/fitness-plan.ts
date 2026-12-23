@@ -39,11 +39,13 @@ export const trainingDays: TrainingDay[] = [
 ];
 
 const cycleLength = trainingDays.length + 1;
-const cycleStart = Date.UTC(2026, 10, 12);
+export const confirmedShoulderDate = "2026-12-23";
+const cycleReference = Date.parse(`${confirmedShoulderDate}T00:00:00Z`);
 
 export function trainingCycleIndex(date: string) {
-  const days = Math.floor((Date.parse(`${date}T00:00:00Z`) - cycleStart) / 86_400_000);
-  return ((days % cycleLength) + cycleLength) % cycleLength;
+  const days = Math.floor((Date.parse(`${date}T00:00:00Z`) - cycleReference) / 86_400_000);
+  const position = days + 2; // The confirmed date is day three.
+  return ((position % cycleLength) + cycleLength) % cycleLength;
 }
 
 export function trainingWeightKey(day: number, group: string, exercise: string) {

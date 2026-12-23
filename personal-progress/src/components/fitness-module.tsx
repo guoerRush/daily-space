@@ -1,13 +1,13 @@
 "use client";
 
-import { FITNESS_DRAFT_KEY, readFitnessHistory, saveFitnessHistory, type WeightHistory } from "@/lib/fitness-history";
+import { FITNESS_DRAFT_KEY, fitnessHistoryTitle, latestFitnessWeights, readFitnessHistory, saveFitnessHistory, type WeightHistory } from "@/lib/fitness-history";
 import { trainingCycleIndex, trainingDays, trainingWeightKey } from "@/lib/fitness-plan";
 import { readFitnessReflections, saveFitnessReflection, type FitnessReflection } from "@/lib/fitness-reflections";
 import { browserRecords, flushBrowserRecords } from "@/lib/browser-records";
 import { STORAGE_EVENTS } from "@/lib/storage-contract";
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
-import { CalendarDays, CheckCircle2, Dumbbell, RotateCcw, Save } from "lucide-react";
+import { CalendarDays, Dumbbell, RotateCcw, Save } from "lucide-react";
 import { useTodayKey } from "@/hooks/use-today-key";
 import { ImageLightbox } from "@/components/image-lightbox";
 
@@ -16,9 +16,13 @@ const gallery = [["/fitness-chest.jpg", "胸 · 腹部"], ["/fitness-back.jpg", 
 export function FitnessModule({ initialDate }: { initialDate: string }) {
   const today = useTodayKey(initialDate);
   const activeIndex = trainingCycleIndex(today);
+  const dayNumber = activeIndex + 1;
   const activeDay = trainingDays[activeIndex];
   const restDay = trainingDays.length + 1;
-  const [weights, setWeights] = useState<Record<string, string>>({});
+  const [savedWeights, setSavedWeights] = useState<Record<string, string>>({});
+  const [weightDraft, setWeightDraft] = useState<{ date: string; values: Record<string, string> }>();
+  const edits = weightDraft?.date === today ? weightDraft.values : undefined;
+  const [weightSaving, setWeightSaving] = useState(false);
   const [weightHistory, setWeightHistory] = useState<WeightHistory[]>([]);
   const [reflections, setReflections] = useState<FitnessReflection[]>([]);
   const [reflectionText, setReflectionText] = useState("");
@@ -29,7 +33,6 @@ export function FitnessModule({ initialDate }: { initialDate: string }) {
   const reflectionRevision = useRef(0);
   const [savedDate, setSavedDate] = useState("");
   const saved = savedDate === today;
-  const dirty = useRef(false);
   const weightRevision = useRef(0);
   const [error, setError] = useState("");
 
@@ -41,7 +44,8 @@ export function FitnessModule({ initialDate }: { initialDate: string }) {
         const savedReflections = readFitnessReflections();
         setReflections(savedReflections);
         if (!reflectionDirty.current) setReflectionText(savedReflections.find((item) => item.date === today)?.text ?? "");
-        if (!dirty.current) setWeights(history[0]?.values ?? JSON.parse(browserRecords.getItem(FITNESS_DRAFT_KEY) || "{}"));
+        const legacyDraft = history.length ? {} : JSON.parse(browserRecords.getItem(FITNESS_DRAFT_KEY) || "{}");
+        setSavedWeights(latestFitnessWeights(history, legacyDraft));
       }
       catch { setError("历史读取失败，请刷新重试。"); }
     };
@@ -77,25 +81,46 @@ export function FitnessModule({ initialDate }: { initialDate: string }) {
 
   function updateWeight(key: string, value: string) {
     weightRevision.current += 1;
-    dirty.current = true;
-    setWeights((current) => ({ ...current, [key]: value }));
+    setWeightDraft((current) => ({
+      date: today,
+      values: { ...(current?.date === today ? current.values : {}), [key]: value },
+    }));
     setSavedDate("");
   }
 
   async function saveWeights() {
-    const values = Object.fromEntries(Object.entries(weights).filter(([, value]) => value.trim()));
-    if (!Object.keys(values).length) return;
+    if (!activeDay || weightSaving) return;
     const revision = weightRevision.current;
+    setWeightSaving(true);
     try {
-      saveFitnessHistory({ date: today, values });
+      const history = readFitnessHistory();
+      const current = history.find((record) => record.date === today);
+      const latest = latestFitnessWeights(history, history.length ? {} : savedWeights);
+      const entries = activeDay.groups.flatMap(([group, exercises]) => exercises.flatMap((exercise) => {
+        const key = trainingWeightKey(dayNumber, group, exercise);
+        const value = edits?.[key] ?? latest[key];
+        return value === undefined ? [] : [[key, value.trim()]];
+      }));
+      if (!entries.some(([, value]) => value) && !(current && Object.keys(edits ?? {}).length)) {
+        setError("请先填写当天的重量或备注。");
+        return;
+      }
+      // Keep earlier entries already saved on this date, even if the routine changed.
+      const values = { ...current?.values, ...Object.fromEntries(entries) };
+      saveFitnessHistory({ date: today, values, trainingTitle: activeDay.title });
       await flushBrowserRecords();
       setWeightHistory(readFitnessHistory());
       if (revision === weightRevision.current) {
-        dirty.current = false;
+        setWeightDraft(undefined);
         setSavedDate(today);
       }
       setError("");
-    } catch { setSavedDate(""); setError("保存失败，请检查浏览器可用空间后重试。"); }
+    } catch {
+      setSavedDate("");
+      setError("保存失败，请检查浏览器可用空间后重试。");
+    } finally {
+      setWeightSaving(false);
+    }
   }
 
   return (
@@ -111,20 +136,16 @@ export function FitnessModule({ initialDate }: { initialDate: string }) {
       </div>
 
       <div className="grid gap-4 p-5 md:p-6">
-        {trainingDays.map((day, dayIndex) => {
-          const dayNumber = dayIndex + 1;
-          const isToday = activeIndex === dayIndex;
-          return (
-            <article key={day.title} className={`rounded-xl border p-4 ${isToday ? "border-[#82ab8d] bg-[#f4faf5] shadow-sm" : "border-[#e2e9e4] bg-white"}`}>
+        {activeDay ? (
+            <article className="rounded-xl border border-[#82ab8d] bg-[#f4faf5] p-4 shadow-sm">
               <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-[#e2e9e4] pb-3">
                 <div>
                   <p className="text-xs font-medium text-[#718077]">第 {dayNumber} 天</p>
-                  <h3 className="text-lg font-semibold text-[#315944]">{day.title}</h3>
+                  <h3 className="text-lg font-semibold text-[#315944]">{activeDay.title}</h3>
                 </div>
-                {isToday && <span className="rounded-full bg-[#dcefe0] px-3 py-1 text-xs font-medium text-[#2f6651]">今天训练</span>}
               </div>
               <div className="grid gap-4 md:grid-cols-2">
-                {day.groups.map(([group, exercises]) => (
+                {activeDay.groups.map(([group, exercises]) => (
                   <div key={group} className="rounded-lg border border-[#e2e9e4] bg-[#fbfdfb] p-3">
                     <h4 className="mb-2 font-medium text-[#315944]">{group}</h4>
                     <div className="grid gap-2">
@@ -134,7 +155,7 @@ export function FitnessModule({ initialDate }: { initialDate: string }) {
                           <label key={key} className="grid gap-1 text-sm text-[#5d7665]">
                             <span>{exercise}</span>
                             <input
-                              value={weights[key] ?? ""}
+                              value={edits?.[key] ?? savedWeights[key] ?? ""}
                               onChange={(event) => updateWeight(key, event.target.value)}
                               placeholder="填写当前重量 / 备注"
                               className="w-full rounded-md border border-[#d8e2dc] bg-white px-3 py-2 text-sm text-[#31473a] outline-none transition placeholder:text-[#a2b1a7] focus:border-[#72a17f] focus:ring-2 focus:ring-[#dcefe0]"
@@ -147,17 +168,40 @@ export function FitnessModule({ initialDate }: { initialDate: string }) {
                 ))}
               </div>
             </article>
-          );
-        })}
-        <div className="flex flex-wrap items-center gap-3 rounded-lg bg-[#f4f8f4] px-4 py-3 text-sm text-[#718077]">
-          <CheckCircle2 size={16} className="text-[#4f8b5d]" />
-          <span>第 {restDay} 天休息，次日回到第 1 天。</span>
-          <button type="button" onClick={saveWeights} className="rounded-md bg-[#2f6651] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#285945]">保存当前重量</button>
-          {saved && <span className="text-[#4f8b5d]">已保存 {today}</span>}
-        </div>
+        ) : <p className="rounded-lg bg-[#f4f8f4] px-4 py-3 text-sm text-[#718077]">今天休息，明天回到胸日。</p>}
+        {activeDay && (
+          <div className="flex flex-wrap items-center gap-3 text-sm">
+            <button type="button" onClick={saveWeights} disabled={weightSaving} className="rounded-md bg-[#2f6651] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#285945] disabled:opacity-50">{weightSaving ? "正在保存…" : "保存当前重量"}</button>
+            {saved && <span className="text-[#4f8b5d]">已保存 {today}</span>}
+          </div>
+        )}
       </div>
       {error ? <p role="alert" className="p-4 text-destructive">{error}</p> : null}
-      {weightHistory.length ? <details className="group border-t border-[#e2e9e4] bg-[#fbfdfb] px-5 py-4 md:px-6"><summary className="flex cursor-pointer list-none items-center justify-between font-semibold text-[#315944] [&::-webkit-details-marker]:hidden"><span>历史重量记录（{weightHistory.length} 天）</span><span aria-hidden="true" className="text-sm transition-transform group-open:rotate-180">⌄</span></summary><div className="mt-3 grid gap-2">{weightHistory.map((record) => <details key={record.date} className="rounded-lg border border-[#e2e9e4] bg-white px-3 py-2"><summary className="cursor-pointer text-sm font-medium text-[#315944]">{record.date} · {Object.keys(record.values).length} 项记录</summary><div className="mt-2 grid gap-1 border-t border-[#eef2ee] pt-2 text-xs text-[#718077]">{Object.entries(record.values).map(([key, value]) => <p key={key}><span className="text-[#4f6655]">{key.replace(/^第 [1-4] 天-/, "")}</span>：{value}</p>)}</div></details>)}</div></details> : null}
+      {weightHistory.length > 0 && (
+        <details className="group border-t border-[#e2e9e4] bg-[#fbfdfb] px-5 py-4 md:px-6">
+          <summary className="flex cursor-pointer list-none items-center justify-between font-semibold text-[#315944] [&::-webkit-details-marker]:hidden">
+            <span>历史重量记录（{weightHistory.length} 天）</span>
+            <span aria-hidden="true" className="text-sm transition-transform group-open:rotate-180">⌄</span>
+          </summary>
+          <div className="mt-3 grid gap-2">
+            {weightHistory.map((record, index) => {
+              const entries = Object.entries(record.values).filter(([, value]) => value.trim());
+              return (
+                <details key={record.date} className="rounded-lg border border-[#e2e9e4] bg-white px-3 py-2">
+                  <summary className="cursor-pointer text-sm font-medium text-[#315944]">
+                    {record.date} · {fitnessHistoryTitle(record, weightHistory[index + 1])} · {entries.length} 项记录
+                  </summary>
+                  <div className="mt-2 grid gap-1 border-t border-[#eef2ee] pt-2 text-xs text-[#718077]">
+                    {entries.length ? entries.map(([key, value]) => (
+                      <p key={key}><span className="text-[#4f6655]">{key.replace(/^第 [1-4] 天-/, "")}</span>：{value}</p>
+                    )) : <p>这天没有填写重量或备注。</p>}
+                  </div>
+                </details>
+              );
+            })}
+          </div>
+        </details>
+      )}
       <div className="border-t border-[#e2e9e4] px-5 py-5 md:px-6">
         <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-semibold text-[#315944]">每日反思</h3><p className="mt-1 text-sm text-[#718077]">记录今天的训练感受和下次要调整的地方。休息日也可以写。</p></div><span className="text-xs text-[#718077]">{today}</span></div>
         <label htmlFor="fitness-reflection" className="sr-only">今日健身反思</label>
