@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { AppFrame } from "@/components/app-frame";
 import { ImageLightbox } from "@/components/image-lightbox";
+import { LearningSkillsSection } from "@/components/learning-skills-section";
 import { RecordTimestamp } from "@/components/record-timestamp";
 import {
   AlertDialog,
@@ -477,6 +478,8 @@ function GoalsWorkspace() {
           ) : null}
         </div>
       </section>
+
+      <LearningSkillsSection />
 
       <section id="habits" className="mt-5 border border-border bg-card p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
