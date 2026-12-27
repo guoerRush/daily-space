@@ -13,6 +13,10 @@ import { uploadPhoto } from "@/lib/photo-upload";
 import { deletePeriodReview, findPeriodReview, periodLabels, savePeriodReview, type PeriodKind, type PeriodReview } from "@/lib/period-reviews";
 import { STORAGE_EVENTS } from "@/lib/storage-contract";
 
+const summaryTemplate = [
+  "嵌入式", "论文", "外形", "自媒体", "理财", "认识朋友", "健身", "时间管理", "自己热爱的事情",
+].map((topic) => `<p><strong>${topic}</strong><em>：</em></p>`).join("");
+
 export function PeriodReviewEditor({ kind, start, end }: { kind: PeriodKind; start: string; end: string }) {
   const [entry, setEntry] = useState<PeriodReview | null>(() => findPeriodReview(kind, start));
   const [content, setContent] = useState(() => entry?.content ?? "");
@@ -119,7 +123,11 @@ export function PeriodReviewEditor({ kind, start, end }: { kind: PeriodKind; sta
     <p role="status" className="mt-3 text-sm text-primary">{status || "修改后每 3 秒自动保存。"}</p>
     <section className="mt-6 rounded-xl border border-border bg-card p-4 sm:p-6">
       <p className="text-sm leading-6 text-muted-foreground">回顾这{kind === "weekly" ? "一周" : "一个月"}的收获、遇到的问题，以及下一阶段最重要的行动。</p>
-      <Button variant="outline" size="sm" className="mt-3" onClick={() => update({ ...draft.current, content: draft.current.content + plainTextToRichHtml("主要收获：\n\n需要改进：\n\n下一阶段行动：\n") })}>插入总结模板</Button>
+      <Button variant="outline" size="sm" className="mt-3" onClick={() => {
+        const current = draft.current;
+        const existing = current.content.trim() ? plainTextToRichHtml(current.content) : "";
+        update({ ...current, content: existing + summaryTemplate });
+      }}>插入总结模板</Button>
       <RichTextEditor className="mt-4" minHeightClassName="min-h-80" value={content} onChange={(next) => update({ ...draft.current, content: next })} placeholder={`写下你的${label}…`} />
       <div className="mt-5 border-t border-border pt-4">
         <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-border px-3 py-2 text-sm text-muted-foreground"><ImagePlus size={16} />{uploading ? "正在上传…" : "添加图片"}<input className="sr-only" type="file" accept="image/*" multiple disabled={uploading} onChange={(event) => { void addImages(event.target.files); event.target.value = ""; }} /></label>
