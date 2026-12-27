@@ -1,6 +1,6 @@
 type TrainingDay = { title: string; groups: [string, string[]][] };
 
-const abs = ["腹部", ["俄罗斯转体", "悬垂举腿"]] satisfies TrainingDay["groups"][number];
+const abs = ["腹部", ["坐姿卷腹", "悬垂举腿"]] satisfies TrainingDay["groups"][number];
 
 export const trainingDays: TrainingDay[] = [
   {
