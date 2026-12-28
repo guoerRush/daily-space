@@ -1,7 +1,8 @@
 "use client";
 
 import { FITNESS_DRAFT_KEY, fitnessHistoryTitle, latestFitnessWeights, readFitnessHistory, saveFitnessHistory, type WeightHistory } from "@/lib/fitness-history";
-import { trainingCycleIndex, trainingDays, trainingWeightKey } from "@/lib/fitness-plan";
+import { ObsidianSyncButton } from "@/components/obsidian-sync-button";
+import { fitnessGallery, trainingCycleIndex, trainingDays, trainingWeightKey } from "@/lib/fitness-plan";
 import { readFitnessReflections, saveFitnessReflection, type FitnessReflection } from "@/lib/fitness-reflections";
 import { browserRecords, flushBrowserRecords } from "@/lib/browser-records";
 import { STORAGE_EVENTS } from "@/lib/storage-contract";
@@ -11,7 +12,7 @@ import { CalendarDays, Dumbbell, RotateCcw, Save } from "lucide-react";
 import { useTodayKey } from "@/hooks/use-today-key";
 import { ImageLightbox } from "@/components/image-lightbox";
 
-const gallery = [["/fitness-chest.jpg", "胸 · 腹部"], ["/fitness-back.jpg", "背 · 后肩"], ["/fitness-upper-body.jpg", "上肢肌群"], ["/fitness-legs.jpg", "腿部动作参考"]] as const;
+
 
 export function FitnessModule({ initialDate }: { initialDate: string }) {
   const today = useTodayKey(initialDate);
@@ -127,12 +128,13 @@ export function FitnessModule({ initialDate }: { initialDate: string }) {
     <section className="mt-6 overflow-hidden rounded-xl border border-[#d8e2dc] bg-white shadow-[0_8px_24px_rgba(47,102,81,0.06)]">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e2e9e4] px-5 py-4 md:px-6">
         <div className="flex items-center gap-2 text-[#2f6651]"><Dumbbell size={18} strokeWidth={1.8} /><h2 className="font-semibold">健身</h2></div>
+        <ObsidianSyncButton />
         <span className="inline-flex items-center gap-1.5 rounded-full bg-[#edf6ef] px-3 py-1.5 text-xs font-medium text-[#2f6651]"><CalendarDays size={14} />{activeDay ? `今天 · 第 ${activeIndex + 1} 天 ${activeDay.title}` : `今天 · 第 ${restDay} 天休息`}</span>
       </div>
 
       <div className="border-b border-[#e2e9e4] bg-[#fbfdfb] p-5 md:p-6">
         <div className="mb-3 flex items-center justify-between gap-3"><div><h3 className="font-semibold text-[#31473a]">训练动作参考</h3><p className="mt-1 text-xs text-[#718077]">点击图片查看肌群，动作和组次以下方计划为准。</p></div><span className="inline-flex items-center gap-1 text-xs text-[#718077]"><Save size={13} />填写后点击保存</span></div>
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{gallery.map(([src, title]) => <div key={src} className="group overflow-hidden rounded-lg border border-[#e2e9e4] bg-white"><div className="relative aspect-[4/3] overflow-hidden"><ImageLightbox src={src} alt={title} renderTrigger={(openPreview) => <button type="button" onClick={openPreview} className="absolute inset-0 cursor-zoom-in" aria-label={`放大查看${title}`}><Image src={src} alt={title} fill className="object-cover transition duration-300 group-hover:scale-105" sizes="(min-width: 1024px) 25vw, 50vw" /></button>} /></div><p className="px-3 py-2 text-sm font-medium text-[#315944]">{title}</p></div>)}</div>
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{fitnessGallery.map(([src, title]) => <div key={src} className="group overflow-hidden rounded-lg border border-[#e2e9e4] bg-white"><div className="relative aspect-[4/3] overflow-hidden"><ImageLightbox src={src} alt={title} renderTrigger={(openPreview) => <button type="button" onClick={openPreview} className="absolute inset-0 cursor-zoom-in" aria-label={`放大查看${title}`}><Image src={src} alt={title} fill className="object-cover transition duration-300 group-hover:scale-105" sizes="(min-width: 1024px) 25vw, 50vw" /></button>} /></div><p className="px-3 py-2 text-sm font-medium text-[#315944]">{title}</p></div>)}</div>
       </div>
 
       <div className="grid gap-4 p-5 md:p-6">

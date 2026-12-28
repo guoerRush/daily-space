@@ -55,3 +55,5 @@ export function trainingWeightKey(day: number, group: string, exercise: string) 
   }
   return `第 ${day} 天-${group}-${exercise}`;
 }
+
+export const fitnessGallery = [["/fitness-chest.jpg", "胸 · 腹部"], ["/fitness-back.jpg", "背 · 后肩"], ["/fitness-upper-body.jpg", "上肢肌群"], ["/fitness-legs.jpg", "腿部动作参考"]] as const;

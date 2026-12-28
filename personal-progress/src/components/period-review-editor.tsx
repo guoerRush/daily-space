@@ -1,5 +1,6 @@
 "use client";
 
+import { ObsidianSyncButton } from "@/components/obsidian-sync-button";
 import Link from "next/link";
 import Image from "next/image";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -109,7 +110,8 @@ export function PeriodReviewEditor({ kind, start, end }: { kind: PeriodKind; sta
       <div><p className="text-sm text-muted-foreground">{start} 至 {end}</p><h1 className="mt-1 text-2xl font-semibold">{label}</h1>
         {entry && <RecordTimestamp createdAt={entry.createdAt} updatedAt={entry.updatedAt} className="mt-2" />}
       </div>
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
+        <ObsidianSyncButton />
         {entry && <Button variant="outline" onClick={remove}>删除</Button>}
         <Button onClick={() => {
           if (!dirty.current && !entry) {

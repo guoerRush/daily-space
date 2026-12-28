@@ -1,10 +1,13 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { listJournals } from "@/lib/journals";
 import { syncReflectionsToConnectedObsidian } from "@/lib/obsidian-export";
-import { listSuccessJournals } from "@/lib/success-journals";
 import { STORAGE_EVENTS } from "@/lib/storage-contract";
+
+const recordEvents = [
+  STORAGE_EVENTS.journalsChanged, STORAGE_EVENTS.successJournalsChanged,
+  STORAGE_EVENTS.periodReviewsChanged, STORAGE_EVENTS.fitnessChanged,
+];
 
 const AUTO_SYNC_DELAY_MS = 3_000;
 
@@ -21,10 +24,7 @@ export function ObsidianAutoSync() {
       }
       running.current = true;
       try {
-        await syncReflectionsToConnectedObsidian(
-          listJournals(),
-          listSuccessJournals(),
-        );
+        await syncReflectionsToConnectedObsidian();
       } catch (error) {
         console.warn("Daily Space Obsidian auto-sync failed.", error);
       } finally {
@@ -39,12 +39,10 @@ export function ObsidianAutoSync() {
       if (timer) window.clearTimeout(timer);
       timer = window.setTimeout(() => void synchronize(), AUTO_SYNC_DELAY_MS);
     };
-    window.addEventListener(STORAGE_EVENTS.journalsChanged, schedule);
-    window.addEventListener(STORAGE_EVENTS.successJournalsChanged, schedule);
+    for (const event of recordEvents) window.addEventListener(event, schedule);
     schedule();
     return () => {
-      window.removeEventListener(STORAGE_EVENTS.journalsChanged, schedule);
-      window.removeEventListener(STORAGE_EVENTS.successJournalsChanged, schedule);
+      for (const event of recordEvents) window.removeEventListener(event, schedule);
       if (timer) window.clearTimeout(timer);
     };
   }, []);

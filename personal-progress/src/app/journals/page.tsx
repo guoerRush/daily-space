@@ -8,7 +8,6 @@ import {
   ChevronDown,
   ChevronUp,
   CircleCheckBig,
-  FolderSync,
   Image as ImageIcon,
   Plus,
   Search,
@@ -57,10 +56,7 @@ import {
   successJournalPlainText,
   type SuccessJournal,
 } from "@/lib/success-journals";
-import {
-  canExportToObsidian,
-  exportReflectionsToObsidian,
-} from "@/lib/obsidian-export";
+import { ObsidianSyncButton } from "@/components/obsidian-sync-button";
 
 const emptyEntries: JournalEntry[] = [];
 
@@ -214,19 +210,12 @@ export default function JournalsPage() {
     listJournals,
     () => emptyEntries,
   );
-  const successEntries = useSyncExternalStore(
-    subscribeSuccessJournals,
-    listSuccessJournals,
-    () => emptySuccessEntries,
-  );
   const [query, setQuery] = useState("");
   const [mood, setMood] = useState("全部心情");
   const [pendingDelete, setPendingDelete] = useState<JournalEntry | null>(null);
   const [expandedDates, setExpandedDates] = useState<Set<string>>(
     () => new Set(),
   );
-  const [obsidianStatus, setObsidianStatus] = useState("");
-  const [exportingToObsidian, setExportingToObsidian] = useState(false);
   const moods = [
     "全部心情",
     ...Array.from(new Set(entries.map((entry) => entry.mood))),
@@ -254,33 +243,6 @@ export default function JournalsPage() {
       else next.add(date);
       return next;
     });
-  const exportToObsidian = async () => {
-    if (!canExportToObsidian()) {
-      setObsidianStatus("当前浏览器不支持直接写入文件夹，请使用最新版 Edge 或 Chrome 打开网站。");
-      return;
-    }
-    setExportingToObsidian(true);
-    setObsidianStatus("请选择 Obsidian Vault 根目录，网站只会写入 00Raw/Personal/Weekly-reviews/MyMind/复盘手记。");
-    try {
-      const result = await exportReflectionsToObsidian(entries, successEntries);
-      setObsidianStatus(
-        `已同步 ${result.noteCount} 篇复盘${result.imageCount ? `和 ${result.imageCount} 张本地图片` : ""}到 ${result.folder}。以后保存日记或成功日记时会自动更新。`,
-      );
-    } catch (error) {
-      if (error instanceof DOMException && error.name === "AbortError") {
-        setObsidianStatus("已取消 Obsidian 同步。");
-      } else if (error instanceof Error && error.message === "NOT_OBSIDIAN_VAULT") {
-        setObsidianStatus("所选文件夹不是 Obsidian Vault。请选择内部含有 .obsidian 的知识库根目录。");
-      } else if (error instanceof Error && error.message === "OBSIDIAN_PERMISSION_DENIED") {
-        setObsidianStatus("需要恢复 Obsidian 文件夹写入权限，授权后才会继续自动同步。");
-      } else {
-        setObsidianStatus("同步失败，知识库原有文件没有被删除，请重新选择 Obsidian Vault 后再试。");
-      }
-    } finally {
-      setExportingToObsidian(false);
-    }
-  };
-
   return (
     <AppFrame compactContent>
       <div className="w-full max-w-none">
@@ -296,25 +258,13 @@ export default function JournalsPage() {
             </p>
           </div>
           <div className="flex flex-wrap justify-end gap-2">
-            <Button
-              variant="outline"
-              onClick={() => void exportToObsidian()}
-              disabled={exportingToObsidian || (!entries.length && !successEntries.length)}
-            >
-              <FolderSync data-icon="inline-start" />
-              {exportingToObsidian ? "正在同步" : "连接 / 同步 Obsidian"}
-            </Button>
+            <ObsidianSyncButton />
             <Button render={<Link href={`/journals/${todayKey()}`} />}>
               <Plus data-icon="inline-start" />
               写今日认知复盘
             </Button>
           </div>
         </div>
-        {obsidianStatus ? (
-          <p role="status" className="mt-3 rounded-lg border border-primary/15 bg-primary/5 px-3 py-2 text-sm text-primary">
-            {obsidianStatus}
-          </p>
-        ) : null}
         <SuccessJournalPanel />
         <PeriodReviewPanel />
         <section className="mt-7 border border-border bg-card">

@@ -1,5 +1,10 @@
-import type { JournalEntry } from "@/lib/journals";
-import type { SuccessJournal } from "@/lib/success-journals";
+import { listPeriodReviews, periodLabels, periodRange } from "@/lib/period-reviews";
+import { fitnessHistoryTitle, readFitnessHistory, FITNESS_DRAFT_KEY } from "@/lib/fitness-history";
+import { readFitnessReflections } from "@/lib/fitness-reflections";
+import { trainingDays, fitnessGallery } from "@/lib/fitness-plan";
+import { browserRecords } from "@/lib/browser-records";
+import { listJournals, type JournalEntry } from "@/lib/journals";
+import { listSuccessJournals, type SuccessJournal } from "@/lib/success-journals";
 
 const DATABASE_NAME = "daily-space-obsidian-sync";
 const STORE_NAME = "settings";
@@ -178,19 +183,20 @@ async function writeManagedMarkdown(
 }
 
 async function exportImages(
-  entry: JournalEntry | undefined,
+  images: string[],
+  prefix: string,
   attachments: FileSystemDirectoryHandle,
 ) {
   const references: string[] = [];
   let written = 0;
-  for (const [index, source] of (entry?.images ?? []).entries()) {
+  for (const [index, source] of images.entries()) {
     if (!source.startsWith("data:")) {
       references.push(`![图片 ${index + 1}](${source})`);
       continue;
     }
     const response = await fetch(source);
     const blob = await response.blob();
-    const fileName = `${entry?.date ?? "journal"}-${index + 1}.${imageExtension(blob.type)}`;
+    const fileName = `${prefix}-${index + 1}.${imageExtension(blob.type)}`;
     await writeFile(attachments, fileName, blob);
     references.push(`![[附件/${fileName}]]`);
     written += 1;
@@ -241,11 +247,9 @@ function buildIndexMarkdown(body: string) {
   return `---\ntype: reflection-index\nsource: daily-space\ntags:\n  - MyMind\n  - 复盘手记\n---\n\n# 每日思考索引\n\n${GENERATED_START}\n${body}\n${GENERATED_END}\n`;
 }
 
-async function writeReflectionsToVault(
-  vault: WritableDirectoryHandle,
-  journals: JournalEntry[],
-  successes: SuccessJournal[],
-): Promise<ObsidianExportResult> {
+async function writeReflectionsToVault(vault: WritableDirectoryHandle): Promise<ObsidianExportResult> {
+  const journals = listJournals();
+  const successes = listSuccessJournals();
   const raw = await vault.getDirectoryHandle("00Raw", { create: true });
   const personal = await raw.getDirectoryHandle("Personal", { create: true });
   const weeklyReviews = await personal.getDirectoryHandle("Weekly-reviews", { create: true });
@@ -260,7 +264,7 @@ async function writeReflectionsToVault(
   for (const date of dates) {
     const journal = journalsByDate.get(date);
     const success = successesByDate.get(date);
-    const images = await exportImages(journal, attachments);
+    const images = await exportImages(journal?.images ?? [], date, attachments);
     imageCount += images.written;
     const body = buildReflectionBody(date, journal, success, images.references);
     await writeManagedMarkdown(
@@ -271,7 +275,33 @@ async function writeReflectionsToVault(
     );
   }
 
-  const indexBody = buildIndexBody(dates);
+  const links: string[] = [];
+  let noteCount = dates.length;
+  for (const kind of ["weekly", "monthly"] as const) {
+    const label = periodLabels[kind];
+    const reviews = listPeriodReviews(kind);
+    if (!reviews.length) continue;
+    const directory = await reflections.getDirectoryHandle("周月年", { create: true });
+    for (const review of reviews) {
+      const title = `${review.start} ${label}`;
+      const images = await exportImages(review.images ?? [], `${kind}-${review.start}`, attachments);
+      imageCount += images.written;
+      const body = [
+        `周期：${review.start} 至 ${periodRange(kind, review.start)?.end ?? review.start}`,
+        `创建：${review.createdAt} · 更新：${review.updatedAt}`,
+        htmlToMarkdown(review.content),
+        ...images.references,
+      ].filter(Boolean).join("\n\n");
+      await writeRecordNote(directory, title, body);
+    }
+    links.push(`## ${label}\n\n${reviews.map((r) => `- [[${r.start} ${label}]]`).join("\n")}`);
+    noteCount += reviews.length;
+  }
+  const fitness = await myMind.getDirectoryHandle("Exercise", { create: true });
+  const fitnessTitles = await writeFitnessNotes(fitness);
+  links.push(`## 健身\n\n${fitnessTitles.map((title) => `- [[${title}]]`).join("\n")}`);
+  noteCount += fitnessTitles.length;
+  const indexBody = [buildIndexBody(dates), ...links].join("\n\n");
   await writeManagedMarkdown(
     reflections,
     "索引.md",
@@ -280,10 +310,66 @@ async function writeReflectionsToVault(
   );
 
   return {
-    noteCount: dates.length,
+    noteCount,
     imageCount,
-    folder: `${vault.name}/00Raw/Personal/Weekly-reviews/MyMind/复盘手记`,
+    folder: `${vault.name}/00Raw/Personal/Weekly-reviews/MyMind`,
   };
+}
+
+function syncVault(vault: WritableDirectoryHandle) {
+  // Manual sync, auto-sync and other tabs must finish their writes in order.
+  return navigator.locks.request("daily-space-obsidian-export", () => writeReflectionsToVault(vault));
+}
+
+async function writeRecordNote(directory: FileSystemDirectoryHandle, title: string, body: string) {
+  const markdown = `# ${title}\n\n${GENERATED_START}\n${body}\n${GENERATED_END}\n`;
+  await writeManagedMarkdown(directory, `${title}.md`, markdown, body);
+}
+
+function weightLines(values: Record<string, string>) {
+  return Object.entries(values).filter(([, value]) => typeof value === "string" && value.trim())
+    .map(([exercise, value]) => `- ${escapeMarkdownText(exercise)}：${escapeMarkdownText(value).replace(/\n/g, "\n  ")}`).join("\n");
+}
+
+async function writeFitnessNotes(directory: FileSystemDirectoryHandle) {
+  const history = readFitnessHistory();
+  const weights = new Map(history.map((record, index) => [record.date, {
+    record, title: fitnessHistoryTitle(record, history[index + 1]),
+  }]));
+  const reflections = new Map(readFitnessReflections().map((record) => [record.date, record]));
+  const dates = [...new Set([...weights.keys(), ...reflections.keys()])].sort().reverse();
+  const plan = trainingDays.map((day, index) => [
+    `## 第 ${index + 1} 天 · ${day.title}`,
+    ...day.groups.map(([group, exercises]) => `### ${group}\n\n${exercises.map((exercise) => `- ${exercise}`).join("\n")}`),
+  ].join("\n\n"));
+  const pictures = fitnessGallery.map(([path, label]) => `![${label}](${new URL(path, window.location.origin).href})`);
+  await writeRecordNote(directory, "健身训练计划", [...plan, "## 第 5 天 · 休息", "## 训练动作参考", ...pictures].join("\n\n"));
+  const titles = ["健身训练计划"];
+  const legacyDraft = browserRecords.getItem(FITNESS_DRAFT_KEY);
+  if (legacyDraft) {
+    let values;
+    try { values = JSON.parse(legacyDraft); } catch { /* Ignore invalid legacy data. */ }
+    const body = values && typeof values === "object" && weightLines(values);
+    if (body) {
+      await writeRecordNote(directory, "未注明日期的历史重量", body);
+      titles.push("未注明日期的历史重量");
+    }
+  }
+  for (const date of dates) {
+    const weight = weights.get(date);
+    const reflection = reflections.get(date);
+    const title = `${date} 健身记录`;
+    const body = [
+      weight && `训练部位：${weight.title}`,
+      weight && `## 动作、重量与备注\n\n${weightLines(weight.record.values) || "当天未填写重量。"}`,
+      weight?.record.updatedAt && `重量保存于 ${weight.record.updatedAt}`,
+      reflection && `## 每日反思\n\n${escapeMarkdownText(reflection.text)}`,
+      reflection?.updatedAt && `反思保存于 ${reflection.updatedAt}`,
+    ].filter(Boolean).join("\n\n");
+    await writeRecordNote(directory, title, body);
+    titles.push(title);
+  }
+  return titles;
 }
 
 async function validateVault(vault: WritableDirectoryHandle) {
@@ -294,10 +380,7 @@ async function validateVault(vault: WritableDirectoryHandle) {
   }
 }
 
-export async function exportReflectionsToObsidian(
-  journals: JournalEntry[],
-  successes: SuccessJournal[],
-) {
+export async function exportReflectionsToObsidian() {
   const picker = (window as DirectoryPickerWindow).showDirectoryPicker;
   if (!picker) throw new Error("OBSIDIAN_EXPORT_UNSUPPORTED");
 
@@ -309,25 +392,22 @@ export async function exportReflectionsToObsidian(
       if (requested !== "granted") throw new Error("OBSIDIAN_PERMISSION_DENIED");
     }
   } else {
-    vault = await picker({ id: "daily-space-obsidian", mode: "readwrite", startIn: "documents" });
+    vault = await picker.call(window, { id: "daily-space-obsidian", mode: "readwrite", startIn: "documents" });
     await validateVault(vault);
     await writeVaultHandle(vault);
   }
 
   await validateVault(vault);
-  return writeReflectionsToVault(vault, journals, successes);
+  return syncVault(vault);
 }
 
-export async function syncReflectionsToConnectedObsidian(
-  journals: JournalEntry[],
-  successes: SuccessJournal[],
-) {
+export async function syncReflectionsToConnectedObsidian() {
   const vault = await readVaultHandle();
   if (!vault) return { synced: false as const, reason: "not-connected" as const };
   if ((await vault.queryPermission({ mode: "readwrite" })) !== "granted") {
     return { synced: false as const, reason: "permission-needed" as const };
   }
   await validateVault(vault);
-  const result = await writeReflectionsToVault(vault, journals, successes);
+  const result = await syncVault(vault);
   return { synced: true as const, result };
 }
