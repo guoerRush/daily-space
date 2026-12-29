@@ -11,6 +11,7 @@ export type StorageAdapter = Pick<
 > & { keys?(): string[] };
 
 export const STORAGE_KEYS = {
+  appearancePrefix: "daily-space:appearance:",
   cognitiveSettings: "daily-space:cognitive-settings",
   completionHistory: "daily-space:completion-history",
   feishuBindingCode: "daily-space:feishu-binding-code",
@@ -34,6 +35,7 @@ export const STORAGE_KEYS = {
 } as const;
 
 export const STORAGE_EVENTS = {
+  appearanceChanged: "daily-space:appearance-changed",
   fitnessChanged: "daily-space:fitness-changed",
   cognitiveSettingsChanged: "daily-space:cognitive-settings-changed",
   completionHistoryChanged: "daily-space:completion-history-changed",
@@ -55,6 +57,7 @@ export const STORAGE_EVENTS = {
 } as const;
 
 export const STORAGE_CHANGE_EVENTS = Object.freeze([
+  STORAGE_EVENTS.appearanceChanged,
   STORAGE_EVENTS.fitnessChanged,
   STORAGE_EVENTS.cognitiveSettingsChanged,
   STORAGE_EVENTS.completionHistoryChanged,

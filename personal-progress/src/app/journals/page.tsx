@@ -15,6 +15,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { AppFrame } from "@/components/app-frame";
+import { AppearancePanel } from "@/components/appearance-panel";
 import { PeriodReviewPanel } from "@/components/period-review-panel";
 import { RecordTimestamp } from "@/components/record-timestamp";
 import {
@@ -266,6 +267,7 @@ export default function JournalsPage() {
           </div>
         </div>
         <SuccessJournalPanel />
+        <AppearancePanel />
         <PeriodReviewPanel />
         <section className="mt-7 border border-border bg-card">
           <div className="flex flex-col gap-3 border-b border-border px-5 py-4 sm:flex-row">
