@@ -4,6 +4,7 @@ import { browserRecords, flushBrowserRecords } from "@/lib/browser-records";
 import {
   useEffect,
   useEffectEvent,
+  useRef,
   useState,
   useSyncExternalStore,
   type CSSProperties,
@@ -42,6 +43,7 @@ import {
 } from "@/components/ui/dialog";
 import Link from "next/link";
 import { listJournals, todayKey } from "@/lib/journals";
+import { useTodayKey } from "@/hooks/use-today-key";
 import { cn } from "@/lib/utils";
 import {
   buildRemarkItems,
@@ -269,6 +271,8 @@ function PlanWorkspace() {
   const initialDate =
     new URLSearchParams(window.location.search).get("date") || todayKey();
   const [date, setDate] = useState(initialDate);
+  const today = useTodayKey();
+  const lastToday = useRef(today);
   const [plan, setPlan] = useState<DayPlan>(() =>
     loadPlanWithYesterdayRemarks(initialDate),
   );
@@ -446,6 +450,15 @@ function PlanWorkspace() {
     setActionSaveFailed(false);
     setFocusTaskId(null);
   };
+  const followNewDay = useEffectEvent((previous: string, next: string) => {
+    if (date === previous) void changeDate(next);
+  });
+  useEffect(() => {
+    if (lastToday.current !== today) {
+      followNewDay(lastToday.current, today);
+      lastToday.current = today;
+    }
+  }, [today]);
   const updateWeeklyPriority = (index: number, value: string) => {
     if (locked) return;
     const next: [string, string, string] = [...weeklyPriorities];
@@ -752,7 +765,7 @@ function PlanWorkspace() {
             <div>
               <h2 className="font-semibold">（1）待办事项</h2>
               <p className="mt-1 text-sm text-[#718077]">
-                列出当天要做的事，并用序号标出权重。
+                序号表示优先级。换日后，未勾选的待办会自动顺延。
               </p>
             </div>
             <span className="text-sm text-[#65736a]">
