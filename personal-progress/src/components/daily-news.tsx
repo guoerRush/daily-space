@@ -50,7 +50,9 @@ export function DailyNews({ initialDate }: { initialDate: string }) {
         <div className="mt-4 space-y-4">
           {groups.map(({ id, title, stories }) => (
             <section key={id} aria-labelledby={`daily-news-${id}`} className="overflow-hidden rounded-lg border border-border/80">
-              <h3 id={`daily-news-${id}`} className="border-b border-border/80 bg-secondary/40 px-4 py-2.5 text-sm font-semibold text-primary">{title}</h3>
+              <h3 id={`daily-news-${id}`} className="border-b border-border/80 bg-secondary/40 px-4 py-2.5 text-sm font-semibold text-primary">
+                {title}{id === "international-ai" && <span className="ml-2 text-xs font-normal text-muted-foreground">近 14 天 · 官方发布</span>}
+              </h3>
               <ol className="list-decimal divide-y divide-border/80 pr-4 pl-9 marker:font-semibold marker:text-primary">
                 {stories.map((item) => (
                   <li key={item.topic} className="space-y-2 py-4 pl-1">
@@ -68,6 +70,12 @@ export function DailyNews({ initialDate }: { initialDate: string }) {
               </ol>
             </section>
           ))}
+          {!groups.some((group) => group.id === "international-ai") && <section className="rounded-lg border border-border/80 px-4 py-3">
+            <h3 className="text-sm font-semibold text-primary">国际 AI 模型动态</h3>
+            <p className="mt-1 text-sm text-muted-foreground">近 14 天暂未获取到符合条件的官方更新。
+              <a className="ml-1 text-primary underline" href="https://help.openai.com/zh-hans-cn/articles/9624314-model-release-notes" target="_blank" rel="noreferrer">查看 OpenAI 模型日志</a>
+            </p>
+          </section>}
         </div>
       ) : <p role="status" className="mt-4 text-sm text-muted-foreground">
         {failedDate === date || brief ? "新闻来源暂不可用，稍后会自动重试。" : "正在读取最新报道…"}

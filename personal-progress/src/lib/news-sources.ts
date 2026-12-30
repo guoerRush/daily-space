@@ -24,6 +24,7 @@ function shortSummary(raw: string, limit = 125) {
 }
 
 function articleUrl(raw: string, origin: string, hosts: string[]) {
+  if (!raw.trim()) return "";
   try {
     const url = new URL(plain(raw), origin);
     if (!hosts.includes(url.hostname) || !["https:", "http:"].includes(url.protocol) || url.username || url.password) return "";
@@ -144,6 +145,82 @@ async function readAlibaba(): Promise<Article[]> {
       source: "阿里云官方公告", url, publishedAt: date.toISOString(),
     }];
   });
+}
+
+const claudeLog = "https://platform.claude.com/docs/zh-CN/release-notes/overview";
+const chatgptLog = "https://help.openai.com/zh-hans-cn/articles/9624314-model-release-notes";
+
+function chinesePublicationDate(heading: string) {
+  const match = plain(heading).match(/^(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日$/);
+  return match ? `${match[1]}-${match[2].padStart(2, "0")}-${match[3].padStart(2, "0")}T00:00:00Z` : "";
+}
+
+async function readChatGPTModels(): Promise<Article[]> {
+  const html = await readSource(chatgptLog);
+  return Array.from(html.matchAll(/<h1\b[^>]*>([\s\S]*?)<\/h1>([\s\S]*?)(?=<h1\b|<\/article>|$)/gi))
+    .flatMap(([, heading, section]) => {
+      const publishedAt = chinesePublicationDate(heading);
+      if (!publishedAt) return [];
+      return Array.from(section.matchAll(/<h2\b[^>]*>([\s\S]*?)<\/h2>\s*<p\b[^>]*>([\s\S]*?)<\/p>/gi))
+        .flatMap(([, headline, body]) => {
+          const title = plain(headline);
+          if (!/ChatGPT|GPT|Codex|模型|OpenAI o\d/i.test(title)) return [];
+          return [{ title, summary: shortSummary(body), publishedAt, source: "OpenAI 模型发布说明", url: chatgptLog }];
+        });
+    });
+}
+
+async function readClaudeModels(): Promise<Article[]> {
+  const html = await readSource(claudeLog);
+  const sections = html.split(/<h3\b/i).slice(1);
+  return sections.flatMap((section) => {
+    const publishedAt = chinesePublicationDate(section.split("</h3>")[0].replace(/^[^>]*>/, ""));
+    if (!publishedAt) return [];
+    return Array.from(section.matchAll(/<li\b([^>]*)>([\s\S]*?)<\/li>/gi)).flatMap(([, attrs, content]) => {
+      const anchor = attrs.match(/\bid="([\w-]+)"/)?.[1];
+      const title = plain(attrs.match(/data-note-title="([^"]+)"/)?.[1] ?? "");
+      const text = plain(content);
+      if (!anchor || !title || !/Claude\s+(?:Opus|Sonnet|Haiku|Fable)|(?:Opus|Sonnet|Haiku|Fable)\s+\d/i.test(title + " " + text)
+          || !/推出|发布|上线|现已|开放|弃用|退役|停用|降价|上下文/.test(text)) return [];
+      return [{ title: `Claude 平台更新 · ${title}`, summary: shortSummary(text, 160),
+        source: "Anthropic 开发者日志", url: claudeLog + "#" + anchor, publishedAt }];
+    });
+  });
+}
+
+/** Additional slots, independent of the five existing editorial picks. */
+export async function internationalModelUpdates(now = new Date()): Promise<NewsBrief["items"]> {
+  const [chatgpt, openai, claude, googleZh, googleEn] = await Promise.all([
+    readChatGPTModels(),
+    readRss("https://openai.com/zh-Hans-CN/news/rss.xml", "OpenAI 官方新闻", ["openai.com"]),
+    readClaudeModels(),
+    readRss("https://blog.google/intl/zh-tw/rss/", "Google 官方博客（中文）", ["blog.google"]),
+    readRss("https://blog.google/products/gemini/rss/", "Google 官方博客", ["blog.google"]),
+  ]);
+  const items: NewsBrief["items"] = {};
+  function latest(topic: NewsTopic, articles: Article[]) {
+    const eligible = articles.filter((item) => {
+      const age = now.getTime() - Date.parse(item.publishedAt);
+      return age >= 0 && age <= 14 * day;
+    }).sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt));
+    if (eligible[0]) items[topic] = eligible[0];
+  }
+  latest("ChatGPT 模型日志", chatgpt);
+  latest("OpenAI / ChatGPT", openai.filter((item) => item.url.includes("/index/")
+    && /ChatGPT|GPT|Codex|Sora|OpenAI o\d/i.test(item.title)
+    && /发布|推出|新版|升级|更新|上线|开放|现已|引入|退役|支持|introducing-|release-|updates/.test(item.title + " " + item.url)));
+  latest("Claude", claude);
+  const english = googleEn.filter((item) => /gemini/i.test(item.title)
+    && /introducing|rolling out|now available|announcing|launching|new model|model update/i.test(item.title)
+    && !/recap|roundup|tips/i.test(item.title)).map((item) => ({
+      ...item, title: item.title.replace(/^(?:Introducing|Announcing|Launching)\s+/i, "Google 发布 "),
+      summary: item.url.endsWith("/introducing-gemini-helium/")
+        ? "Google 将 Gemini Helium 定位于大批量请求、多个智能体并行工作和日常任务，重点是响应速度与运行效率。"
+        : item.summary,
+    }));
+  latest("Gemini", [...googleZh.filter((item) => /Gemini|Nano Banana|Gemma/i.test(item.title)
+    && /升級|推出|發布|開放|更新|模型|上市/.test(item.title)), ...english]);
+  return items;
 }
 
 type FedEvent = { title?: string; month?: string; days?: string; time?: string };

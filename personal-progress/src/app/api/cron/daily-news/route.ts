@@ -1,23 +1,23 @@
 import { timingSafeEqual } from "node:crypto";
 import { sendFeishuReminder } from "@/lib/feishu";
 import { todayKey } from "@/lib/journals";
-import { groupedNews, type NewsBrief } from "@/lib/news-brief";
-import { claimNewsDelivery, publishNews, readPublishedNews } from "@/lib/news-editions";
-import { getEditorialNews } from "@/lib/news-editorial";
-import { buildNewsBrief } from "@/lib/news-sources";
+import { formatNewsTime, groupedNews, type NewsBrief } from "@/lib/news-brief";
+import { claimNewsDelivery, publishNews } from "@/lib/news-editions";
+import { dailyNewsEdition } from "@/lib/daily-news-edition";
 
 export const maxDuration = 45;
 
 function message(brief: NewsBrief) {
   const lines = [`日常留白 · ${brief.date} 晨间简报（北京时间）`];
-  for (const { title, stories } of groupedNews(brief)) {
+  for (const { id, title, stories } of groupedNews(brief)) {
     lines.push(`\n【${title}】`);
     stories.forEach((item, index) => {
       lines.push(`\n${index + 1}. ${item.title}`);
       if (item.summary && item.summary !== item.title) lines.push(item.summary);
       if (item.context) lines.push(`关注点 · ${item.context}`);
       if (item.next) lines.push(`${item.next.text} ${item.next.source} ${item.next.url}`);
-      lines.push(`${item.source} ${item.url}`);
+      const date = id === "international-ai" ? ` · ${formatNewsTime(item.publishedAt, { month: "numeric", day: "numeric" })}` : "";
+      lines.push(`${item.source}${date} ${item.url}`);
     });
   }
   lines.push("\n查看简报：https://daily-space-six.vercel.app/#daily-news");
@@ -34,14 +34,11 @@ export async function GET(request: Request) {
 
   try {
     const date = todayKey();
-    let brief = await readPublishedNews(date);
-    if (!brief) {
-      const draft = getEditorialNews(date) ?? await buildNewsBrief(date);
-      if (Object.keys(draft.items).length === 0) {
-        return Response.json({ message: "新闻来源暂不可用。" }, { status: 503 });
-      }
-      brief = await publishNews(draft);
+    const { brief: draft, published } = await dailyNewsEdition(date);
+    if (Object.keys(draft.items).length === 0) {
+      return Response.json({ message: "新闻来源暂不可用。" }, { status: 503 });
     }
+    const brief = published ? draft : await publishNews(draft);
 
     const release = await claimNewsDelivery(date);
     if (!release) return Response.json({ status: "already_claimed", date });
