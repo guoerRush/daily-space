@@ -54,7 +54,10 @@ async function check() {
   const first = files.get(note);
   for (const field of ["背部", "旧动作", "20kg × 8", "备注", "训练反思"]) assert.ok(first.includes(field));
   assert.ok(files.get(root + "/Exercise/2027-02-02 健身记录.md").includes("休息日反思"));
-  assert.ok(files.get(root + "/Exercise/健身训练计划.md").includes("坐姿卷腹"));
+  const plan = files.get(root + "/Exercise/健身训练计划.md");
+  for (const field of ["坐姿卷腹", "练三休一：胸腹 → 背腹 → 肩腹 → 休息", "练四休一：胸腹 → 背腹 → 肩腹 → 腿 → 休息"]) {
+    assert.ok(plan.includes(field));
+  }
   files.set(note, first + "\n手写批注");
   saveFitnessReflection(date, "修改后的反思");
   const count = files.size;

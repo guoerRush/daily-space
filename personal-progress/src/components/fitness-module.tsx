@@ -2,7 +2,7 @@
 
 import { FITNESS_DRAFT_KEY, fitnessHistoryTitle, latestFitnessWeights, readFitnessHistory, saveFitnessHistory, type WeightHistory } from "@/lib/fitness-history";
 import { ObsidianSyncButton } from "@/components/obsidian-sync-button";
-import { fitnessGallery, trainingCycleIndex, trainingDays, trainingWeightKey } from "@/lib/fitness-plan";
+import { fitnessGallery, trainingSchedule, trainingWeightKey } from "@/lib/fitness-plan";
 import { readFitnessReflections, saveFitnessReflection, type FitnessReflection } from "@/lib/fitness-reflections";
 import { browserRecords, flushBrowserRecords } from "@/lib/browser-records";
 import { STORAGE_EVENTS } from "@/lib/storage-contract";
@@ -11,15 +11,15 @@ import { useEffect, useRef, useState } from "react";
 import { CalendarDays, Dumbbell, RotateCcw, Save } from "lucide-react";
 import { useTodayKey } from "@/hooks/use-today-key";
 import { ImageLightbox } from "@/components/image-lightbox";
-
-
+import { ReviewReminderDialog } from "@/components/review-reminder-dialog";
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
 
 export function FitnessModule({ initialDate }: { initialDate: string }) {
   const today = useTodayKey(initialDate);
-  const activeIndex = trainingCycleIndex(today);
-  const dayNumber = activeIndex + 1;
-  const activeDay = trainingDays[activeIndex];
-  const restDay = trainingDays.length + 1;
+  const [reminderOpen, setReminderOpen] = useState(true);
+  const { label, dayNumber, workout: activeDay } = trainingSchedule(today);
+  const scheduleText = `${label} · 第 ${dayNumber} 天 · ${activeDay?.title ?? "休息"}`;
   const [savedWeights, setSavedWeights] = useState<Record<string, string>>({});
   const [weightDraft, setWeightDraft] = useState<{ date: string; values: Record<string, string> }>();
   const edits = weightDraft?.date === today ? weightDraft.values : undefined;
@@ -126,10 +126,19 @@ export function FitnessModule({ initialDate }: { initialDate: string }) {
 
   return (
     <section className="mt-6 overflow-hidden rounded-xl border border-[#d8e2dc] bg-white shadow-[0_8px_24px_rgba(47,102,81,0.06)]">
+      <Dialog open={reminderOpen} onOpenChange={setReminderOpen}>
+        <DialogContent className="justify-items-center gap-3 p-6 text-center">
+          <span className="rounded-full bg-secondary p-3 text-primary"><Dumbbell aria-hidden size={24} /></span>
+          <DialogTitle className="text-xl">今天你上重量了吗？</DialogTitle>
+          <DialogDescription>{scheduleText}</DialogDescription>
+          <DialogClose render={<Button className="mt-2 w-full" />}>知道了</DialogClose>
+        </DialogContent>
+      </Dialog>
+      {!reminderOpen && <ReviewReminderDialog />}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e2e9e4] px-5 py-4 md:px-6">
         <div className="flex items-center gap-2 text-[#2f6651]"><Dumbbell size={18} strokeWidth={1.8} /><h2 className="font-semibold">健身</h2></div>
         <ObsidianSyncButton />
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-[#edf6ef] px-3 py-1.5 text-xs font-medium text-[#2f6651]"><CalendarDays size={14} />{activeDay ? `今天 · 第 ${activeIndex + 1} 天 ${activeDay.title}` : `今天 · 第 ${restDay} 天休息`}</span>
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-[#edf6ef] px-3 py-1.5 text-xs font-medium text-[#2f6651]"><CalendarDays size={14} />今天 · {scheduleText}</span>
       </div>
 
       <div className="border-b border-[#e2e9e4] bg-[#fbfdfb] p-5 md:p-6">

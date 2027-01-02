@@ -123,15 +123,26 @@ async function fitness() {
   const window = Object.assign(new EventTarget(), { localStorage: storage });
   const load = loader({}, { localStorage: storage, window });
   const { fitnessHistoryTitle, latestFitnessWeights, readFitnessHistory, saveFitnessHistory } = load("@/lib/fitness-history");
-  const { trainingDays, trainingCycleIndex, trainingWeightKey } = load("@/lib/fitness-plan");
+  const { trainingDays, trainingSchedule, trainingWeightKey } = load("@/lib/fitness-plan");
   const { RecordSynchronizer } = load("@/lib/record-sync");
   const { deactivateAccountStorage } = load("@/lib/account-storage");
   const rows = new Map();
   const client = cloudClient(rows);
   assert.deepEqual(
-    ["20", "21", "22", "23", "24", "25", "26"].map((day) => trainingCycleIndex(`2026-12-${day}`)),
-    [4, 0, 1, 2, 3, 4, 0],
+    ["20", "21", "22", "23", "24", "25", "26"].map((day) => trainingSchedule(`2026-12-${day}`).dayNumber),
+    [5, 1, 2, 3, 4, 5, 1],
   );
+  for (let i = 0; i < 90; i++) {
+    const date = new Date(Date.UTC(2026, 11, 31 + i)).toISOString().slice(0, 10);
+    const { label, dayNumber, workout } = trainingSchedule(date);
+    const position = i % 9;
+    assert.equal(label, position < 4 ? "练三休一" : "练四休一", date);
+    assert.equal(dayNumber, [1, 2, 3, 4, 1, 2, 3, 4, 5][position], date);
+    assert.equal(workout?.title ?? "休息", [
+      "胸 · 腹部", "背 · 腹部", "肩 · 腹部", "休息",
+      "胸 · 腹部", "背 · 腹部", "肩 · 腹部", "腿", "休息",
+    ][position], date);
+  }
   assert.deepEqual(trainingDays.map((day) => day.title), ["胸 · 腹部", "背 · 腹部", "肩 · 腹部", "腿"]);
   assert.equal(trainingWeightKey(1, "胸部", "杠铃卧推 4×12"), "第 1 天-胸部-杠铃卧推 4×12");
   assert.equal(trainingWeightKey(4, "腿部", "杠铃深蹲 4×12"), "第 3 天-腿部-杠铃深蹲");

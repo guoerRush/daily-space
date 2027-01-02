@@ -38,14 +38,22 @@ export const trainingDays: TrainingDay[] = [
   },
 ];
 
-const cycleLength = trainingDays.length + 1;
 export const confirmedShoulderDate = "2026-12-23";
-const cycleReference = Date.parse(`${confirmedShoulderDate}T00:00:00Z`);
+// 2027-01-02 is the third day of the first short block (Beijing calendar).
+const alternatingStart = "2026-12-31";
 
-export function trainingCycleIndex(date: string) {
-  const days = Math.floor((Date.parse(`${date}T00:00:00Z`) - cycleReference) / 86_400_000);
-  const position = days + 2; // The confirmed date is day three.
-  return ((position % cycleLength) + cycleLength) % cycleLength;
+export function trainingSchedule(date: string) {
+  const daysSince = (start: string) => (Date.parse(date) - Date.parse(start)) / 86_400_000;
+  const offset = daysSince(alternatingStart);
+  // Preserve the original five-day schedule for earlier dates.
+  const position = offset < 0 ? 4 + ((daysSince(confirmedShoulderDate) + 2) % 5 + 5) % 5 : offset % 9;
+  const short = position < 4;
+  const dayNumber = (short ? position : position - 4) + 1;
+  return {
+    label: short ? "练三休一" : "练四休一",
+    dayNumber,
+    workout: dayNumber > (short ? 3 : 4) ? null : trainingDays[dayNumber - 1],
+  };
 }
 
 export function trainingWeightKey(day: number, group: string, exercise: string) {

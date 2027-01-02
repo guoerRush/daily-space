@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- Standalone CommonJS test harness. */
 const assert = require("node:assert/strict");
 const { loader, MemoryStorage } = require("./check-storage-regressions.cjs");
 

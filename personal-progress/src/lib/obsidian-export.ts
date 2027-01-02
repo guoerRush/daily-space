@@ -339,11 +339,16 @@ async function writeFitnessNotes(directory: FileSystemDirectoryHandle) {
   const reflections = new Map(readFitnessReflections().map((record) => [record.date, record]));
   const dates = [...new Set([...weights.keys(), ...reflections.keys()])].sort().reverse();
   const plan = trainingDays.map((day, index) => [
-    `## 第 ${index + 1} 天 · ${day.title}`,
+    `## 第 ${index + 1} 天 · ${day.title}${index === 3 ? "（仅练四休一）" : ""}`,
     ...day.groups.map(([group, exercises]) => `### ${group}\n\n${exercises.map((exercise) => `- ${exercise}`).join("\n")}`),
   ].join("\n\n"));
   const pictures = fitnessGallery.map(([path, label]) => `![${label}](${new URL(path, window.location.origin).href})`);
-  await writeRecordNote(directory, "健身训练计划", [...plan, "## 第 5 天 · 休息", "## 训练动作参考", ...pictures].join("\n\n"));
+  await writeRecordNote(directory, "健身训练计划", [
+    "每 9 天循环一次，两轮交替进行。",
+    "练三休一：胸腹 → 背腹 → 肩腹 → 休息",
+    "练四休一：胸腹 → 背腹 → 肩腹 → 腿 → 休息",
+    ...plan, "## 训练动作参考", ...pictures,
+  ].join("\n\n"));
   const titles = ["健身训练计划"];
   const legacyDraft = browserRecords.getItem(FITNESS_DRAFT_KEY);
   if (legacyDraft) {
